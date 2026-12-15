@@ -15866,6 +15866,10 @@ static void rebootCb(lv_event_t* e) {
 // "update manually" notice on the About page still shows. A null running/next
 // partition (e.g. an AppFS-hosted build) also reads as "no in-place OTA".
 static bool touchHasOtaUpdateSlot() {
+#if defined(HAS_TDECK_GT911)
+  // Under Launcher the next OTA slot may be a different application.
+  if (esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_TEST, nullptr)) return false;
+#endif
   const esp_partition_t* nxt = esp_ota_get_next_update_partition(NULL);
   const esp_partition_t* run = esp_ota_get_running_partition();
   if (nxt == NULL || run == NULL) return false;
@@ -38966,7 +38970,7 @@ static void otaWorkerRun(WiFiClient& client, HTTPClient& http) {
   if (len <= 0) { snprintf(s_ota_msg, sizeof s_ota_msg, "bad length"); http.end(); s_ota_state = 3; return; }
   // Update.begin() picks the spare OTA slot AND verifies the image fits it -> the size guard. A
   // legacy too-small slot (old partition table, only app-OTA'd since) fails here, cleanly.
-  if (!Update.begin((size_t)len)) {
+  if (!touchHasOtaUpdateSlot() || !Update.begin((size_t)len)) {
     snprintf(s_ota_msg, sizeof s_ota_msg, "won't fit: %s", Update.errorString());
     http.end(); s_ota_state = 3; return;
   }

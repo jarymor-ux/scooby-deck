@@ -1498,7 +1498,17 @@ void setup() {
     heap_caps_malloc_extmem_enable(256);
   }
 #else
-  if (!sd_storage && !spiffs_ok) SPIFFS.begin(true);   // last resort: format SPIFFS
+  // Launcher shares "spiffs" with LittleFS applications, including Meshtastic.
+  // An unrecognized volume may be healthy. Run from SD or stop without erasing it.
+  if (!sd_storage && !spiffs_ok) {
+#if defined(HAS_TDECK_GT911)
+    if (esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_TEST, nullptr)) {
+      Serial.println("[BOOT] Launcher: insert microSD and restart. Shared data left untouched.");
+      for (;;) delay(1000);
+    }
+#endif
+    SPIFFS.begin(true);
+  }
 #endif
   Serial.printf("[BOOT] storage: %s\n", sd_storage ? "SD /meshcomod" : "SPIFFS");
 #if defined(ESP32_PLATFORM) && defined(HAS_TOUCH_UI)
